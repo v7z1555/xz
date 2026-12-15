@@ -10,7 +10,9 @@
 #include "ayu/utils/ayu_mapper.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "base/unixtime.h"
+#include "data/data_document.h"
 #include "data/data_forum_topic.h"
+#include "data/data_media_types.h"
 #include "data/data_session.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -80,6 +82,43 @@ void Map(not_null<HistoryItem*> item, AyuMessageBase &message) {
 	message.text = std::move(serializedText.first);
 	message.textEntities = std::move(serializedText.second);
 
+	if (const auto media = item->media()) {
+		if (const auto doc = media->document()) {
+			message.mimeType = doc->mimeString().toStdString();
+			if (message.text.empty()) {
+				if (doc->isVoiceMessage()) {
+					message.text = "[Voice message]";
+				} else if (doc->isVideoMessage()) {
+					message.text = "[Video message]";
+				} else if (doc->sticker()) {
+					message.text = "[Sticker]";
+				} else if (doc->isAnimation()) {
+					message.text = "[GIF]";
+				} else if (doc->isVideoFile()) {
+					message.text = "[Video]";
+				} else if (doc->isAudioFile()) {
+					message.text = "[Audio]";
+				} else if (!doc->filename().isEmpty()) {
+					message.text = "[File: " + doc->filename().toStdString() + "]";
+				} else {
+					message.text = "[Document]";
+				}
+			}
+		} else if (message.text.empty()) {
+			if (media->photo()) {
+				message.text = "[Photo]";
+			} else if (media->poll()) {
+				message.text = "[Poll]";
+			} else if (media->location()) {
+				message.text = "[Location]";
+			} else if (media->sharedContact()) {
+				message.text = "[Contact]";
+			} else {
+				message.text = "[Media]";
+			}
+		}
+	}
+
 	// todo: implement mapping
 	message.mediaPath = "/";
 	// message.hqThumbPath
@@ -87,7 +126,6 @@ void Map(not_null<HistoryItem*> item, AyuMessageBase &message) {
 	// message.documentSerialized
 	// message.thumbsSerialized
 	// message.documentAttributesSerialized
-	// message.mimeType
 }
 
 } // namespace
@@ -100,7 +138,9 @@ void addEditedMessage(not_null<HistoryItem*> item) {
 		return;
 	}
 
-	AyuDatabase::addEditedMessage(message);
+	crl::async([message = std::move(message)] {
+		AyuDatabase::addEditedMessage(message);
+	});
 }
 
 std::vector<AyuMessageBase> getEditedMessages(
@@ -141,7 +181,9 @@ void addDeletedMessage(not_null<HistoryItem*> item) {
 		return;
 	}
 
-	AyuDatabase::addDeletedMessage(message);
+	crl::async([message = std::move(message)] {
+		AyuDatabase::addDeletedMessage(message);
+	});
 }
 
 std::vector<AyuMessageBase> getDeletedMessages(

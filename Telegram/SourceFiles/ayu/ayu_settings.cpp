@@ -1146,6 +1146,67 @@ void AyuSettings::setStreamerMode(bool val) {
 	save();
 }
 
+void AyuSettings::setNitroThemeEnabled(bool val) {
+	if (_nitroThemeEnabled.current() == val) return;
+	_nitroThemeEnabled = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setNitroThemePreset(int val) {
+	val = std::clamp(val, 0, 5);
+	if (_nitroThemePreset.current() == val) return;
+	_nitroThemePreset = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setNitroRgbAnimated(bool val) {
+	if (_nitroRgbAnimated.current() == val) return;
+	_nitroRgbAnimated = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setNitroRgbSpeed(int val) {
+	val = std::clamp(val, 1, 10);
+	if (_nitroRgbSpeed.current() == val) return;
+	_nitroRgbSpeed = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setNitroOpacity(int val) {
+	val = std::clamp(val, 10, 100);
+	if (_nitroOpacity.current() == val) return;
+	_nitroOpacity = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setLiquidGlassEnabled(bool val) {
+	if (_liquidGlassEnabled.current() == val) return;
+	_liquidGlassEnabled = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setLiquidGlassStyle(int val) {
+	val = std::clamp(val, 0, 2);
+	if (_liquidGlassStyle.current() == val) return;
+	_liquidGlassStyle = val;
+	RepaintApp();
+	save();
+}
+
+void AyuSettings::setLiquidGlassOpacity(int val) {
+	val = std::clamp(val, 25, 95);
+	if (_liquidGlassOpacity.current() == val) return;
+	_liquidGlassOpacity = val;
+	RepaintApp();
+	save();
+}
+
 void to_json(nlohmann::json &j, const AyuSettings &s) {
 	auto ghostAccounts = nlohmann::json::object();
 	for (const auto &[key, value] : s._ghostAccounts) {
@@ -1247,6 +1308,14 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"avatarCorners", s._avatarCorners.current()},
 		{"singleCornerRadius", s._singleCornerRadius.current()},
 		{"streamerMode", s._streamerMode.current()},
+		{"nitroThemeEnabled", s._nitroThemeEnabled.current()},
+		{"nitroThemePreset", s._nitroThemePreset.current()},
+		{"nitroRgbAnimated", s._nitroRgbAnimated.current()},
+		{"nitroRgbSpeed", s._nitroRgbSpeed.current()},
+		{"nitroOpacity", s._nitroOpacity.current()},
+		{"liquidGlassEnabled", s._liquidGlassEnabled.current()},
+		{"liquidGlassStyle", s._liquidGlassStyle.current()},
+		{"liquidGlassOpacity", s._liquidGlassOpacity.current()},
 		{"messageShotSettings", s._messageShotSettings}
 	};
 }
@@ -1363,6 +1432,14 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._avatarCorners = ValueOr(j, "avatarCorners", defaults._avatarCorners.current());
 	s._singleCornerRadius = ValueOr(j, "singleCornerRadius", defaults._singleCornerRadius.current());
 	s._streamerMode = ValueOr(j, "streamerMode", defaults._streamerMode.current());
+	s._nitroThemeEnabled = ValueOr(j, "nitroThemeEnabled", defaults._nitroThemeEnabled.current());
+	s._nitroThemePreset = std::clamp(ValueOr(j, "nitroThemePreset", defaults._nitroThemePreset.current()), 0, 5);
+	s._nitroRgbAnimated = ValueOr(j, "nitroRgbAnimated", defaults._nitroRgbAnimated.current());
+	s._nitroRgbSpeed = std::clamp(ValueOr(j, "nitroRgbSpeed", defaults._nitroRgbSpeed.current()), 1, 10);
+	s._nitroOpacity = std::clamp(ValueOr(j, "nitroOpacity", defaults._nitroOpacity.current()), 10, 100);
+	s._liquidGlassEnabled = ValueOr(j, "liquidGlassEnabled", defaults._liquidGlassEnabled.current());
+	s._liquidGlassStyle = std::clamp(ValueOr(j, "liquidGlassStyle", defaults._liquidGlassStyle.current()), 0, 2);
+	s._liquidGlassOpacity = std::clamp(ValueOr(j, "liquidGlassOpacity", defaults._liquidGlassOpacity.current()), 25, 95);
 
 	const auto messageShotSettings = j.find("messageShotSettings");
 	if (messageShotSettings != j.end() && messageShotSettings->is_object()) {

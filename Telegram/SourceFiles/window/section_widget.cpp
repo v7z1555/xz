@@ -44,6 +44,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
+#include <QtGui/QLinearGradient>
+#include <QtGui/QScreen>
+#include <QtWidgets/QApplication>
+
+#include <cmath>
+
 
 namespace Window {
 namespace {
@@ -342,6 +350,133 @@ QPixmap SectionWidget::grabForShowAnimation(
 	return Ui::GrabWidget(this);
 }
 
+namespace {
+
+constexpr auto kNitroTimerProperty = "AyuNitroAnimTimer";
+
+void PaintNitroAndGlassOverlay(
+		QPainter &p,
+		QSize fill,
+		QRect clip,
+		bool paused) {
+	const auto widget = dynamic_cast<QWidget*>(p.device());
+	const auto &settings = AyuSettings::getInstance();
+	const auto nitro = settings.nitroThemeEnabled();
+	const auto glass = settings.liquidGlassEnabled();
+	if (!nitro && !glass) {
+		return;
+	}
+
+	if (nitro) {
+		const auto preset = settings.nitroThemePreset();
+		const auto animated = settings.nitroRgbAnimated() && !paused;
+		const auto speed = std::clamp(settings.nitroRgbSpeed(), 1, 10);
+		const auto phase = animated
+			? std::fmod(
+				(crl::now() / 1000.0) * (0.12 * speed),
+				1.0)
+			: 0.0;
+		const auto angle = phase * 2.0 * 3.14159265358979323846;
+		const auto cx = fill.width() * 0.5;
+		const auto cy = fill.height() * 0.5;
+		const auto rx = fill.width() * 0.6;
+		const auto ry = fill.height() * 0.6;
+		const auto p1 = QPointF(cx - std::cos(angle) * rx, cy - std::sin(angle) * ry);
+		const auto p2 = QPointF(cx + std::cos(angle) * rx, cy + std::sin(angle) * ry);
+
+		auto grad = QLinearGradient(p1, p2);
+		switch (preset) {
+		case 0: // Nitro Sunset
+			grad.setColorAt(0.0, QColor(0xFF, 0x5E, 0x7E));
+			grad.setColorAt(0.5, QColor(0x8A, 0x3F, 0xFC));
+			grad.setColorAt(1.0, QColor(0x3B, 0x82, 0xF6));
+			break;
+		case 1: // Aurora RGB
+			grad.setColorAt(0.0, QColor(0x00, 0xF5, 0xA0));
+			grad.setColorAt(0.5, QColor(0x00, 0xD9, 0xF5));
+			grad.setColorAt(1.0, QColor(0x7B, 0x2F, 0xF7));
+			break;
+		case 2: // Cyberpunk Neon
+			grad.setColorAt(0.0, QColor(0xF7, 0x25, 0x85));
+			grad.setColorAt(0.5, QColor(0x72, 0x09, 0xB7));
+			grad.setColorAt(1.0, QColor(0x4C, 0xC9, 0xF0));
+			break;
+		case 3: // Midnight Velvet
+			grad.setColorAt(0.0, QColor(0x1E, 0x1B, 0x4B));
+			grad.setColorAt(0.5, QColor(0x4C, 0x1D, 0x95));
+			grad.setColorAt(1.0, QColor(0x83, 0x18, 0x43));
+			break;
+		case 4: // Ocean Breeze
+			grad.setColorAt(0.0, QColor(0x0F, 0x20, 0x27));
+			grad.setColorAt(0.5, QColor(0x20, 0x3A, 0x43));
+			grad.setColorAt(1.0, QColor(0x2C, 0x53, 0x64));
+			break;
+		default: { // Full RGB Spectrum
+			const auto h0 = int(std::fmod(phase * 360.0, 360.0));
+			const auto h1 = (h0 + 120) % 360;
+			const auto h2 = (h0 + 240) % 360;
+			grad.setColorAt(0.0, QColor::fromHsv(h0, 210, 235));
+			grad.setColorAt(0.5, QColor::fromHsv(h1, 210, 235));
+			grad.setColorAt(1.0, QColor::fromHsv(h2, 210, 235));
+			break;
+		}
+		}
+
+		p.save();
+		p.setOpacity(std::clamp(settings.nitroOpacity(), 10, 100) / 100.0);
+		p.fillRect(clip, grad);
+		p.restore();
+
+		if (animated
+			&& widget
+			&& widget->isVisible()
+			&& qApp
+			&& qApp->applicationState() == Qt::ApplicationActive) {
+			auto timer = widget->findChild<QTimer*>(
+				QString::fromLatin1(kNitroTimerProperty),
+				Qt::FindDirectChildrenOnly);
+			if (!timer) {
+				timer = new QTimer(widget);
+				timer->setObjectName(QString::fromLatin1(kNitroTimerProperty));
+				timer->setSingleShot(true);
+				timer->setTimerType(Qt::PreciseTimer);
+				const auto weak = QPointer<QWidget>(widget);
+				QObject::connect(timer, &QTimer::timeout, timer, [=] {
+					if (weak && weak->isVisible()) {
+						weak->update();
+					}
+				});
+			}
+			if (!timer->isActive()) {
+				const auto screen = widget->screen()
+					? widget->screen()
+					: QApplication::primaryScreen();
+				const auto hz = screen
+					? std::clamp(screen->refreshRate(), 60.0, 240.0)
+					: 60.0;
+				const auto intervalMs = std::max(4, int(std::floor(1000.0 / hz)));
+				timer->start(intervalMs);
+			}
+		}
+	}
+
+	if (glass) {
+		const auto alpha = std::clamp(settings.liquidGlassOpacity(), 25, 95) / 100.0;
+		auto sheen = QLinearGradient(0, 0, fill.width(), fill.height());
+		sheen.setColorAt(0.0, QColor(255, 255, 255, int(38 * alpha)));
+		sheen.setColorAt(0.35, QColor(255, 255, 255, int(10 * alpha)));
+		sheen.setColorAt(0.7, QColor(180, 220, 255, int(14 * alpha)));
+		sheen.setColorAt(1.0, QColor(255, 255, 255, int(28 * alpha)));
+		p.save();
+		p.fillRect(clip, sheen);
+		p.setPen(QColor(255, 255, 255, int(46 * alpha)));
+		p.drawLine(clip.left(), 0, clip.right(), 0);
+		p.restore();
+	}
+}
+
+} // namespace
+
 void SectionWidget::PaintBackground(
 		not_null<Window::SessionController*> controller,
 		not_null<Ui::ChatTheme*> theme,
@@ -401,6 +536,7 @@ void SectionWidget::PaintBackground(
 	const auto &background = theme->background();
 	if (background.colorForFill) {
 		p.fillRect(clip, *background.colorForFill);
+		PaintNitroAndGlassOverlay(p, fill, clip, paused);
 		return;
 	}
 	const auto &gradient = background.gradientForFill;
@@ -480,6 +616,7 @@ void SectionWidget::PaintBackground(
 		if (fade) {
 			p.setOpacity(1.);
 		}
+		PaintNitroAndGlassOverlay(p, fill, clip, paused);
 		return;
 	}
 	const auto &prepared = background.prepared;
@@ -520,6 +657,7 @@ void SectionWidget::PaintBackground(
 			prepared.size());
 		p.drawImage(rects.to, prepared, rects.from);
 	}
+	PaintNitroAndGlassOverlay(p, fill, clip, paused);
 }
 
 void SectionWidget::paintEvent(QPaintEvent *e) {

@@ -1,0 +1,96 @@
+name: Build AyuGram Desktop (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build configuration'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Release
+          - Debug
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 360
+
+    steps:
+      - name: Free disk space on runner
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "C:\Android", "C:\Program Files\dotnet", "C:\hostedtoolcache\windows\CodeQL", "C:\ProgramData\chocolatey"
+          Get-PSDrive C | Select-Object Name, @{N='FreeGB';E={[math]::Round($_.Free/1GB,1)}}
+
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          path: tdesktop
+          submodules: recursive
+
+      - name: Patch lib_ui for >60 FPS high refresh rate animations
+        shell: pwsh
+        run: |
+          $animFile = "tdesktop\Telegram\lib_ui\ui\effects\animations.cpp"
+          if (Test-Path $animFile) {
+            $content = [System.IO.File]::ReadAllText($animFile)
+            # Replace 60 FPS (16ms / 15ms) animation timer step with adaptive high-refresh interval (4ms = up to 240 FPS)
+            $patched = $content -replace 'kAnimationStep\s*=\s*crl::time\(\d+\)', 'kAnimationStep = crl::time(4)'
+            $patched = $patched -replace 'constexpr auto kTimerDelay\s*=\s*\d+;', 'constexpr auto kTimerDelay = 4;'
+            [System.IO.File]::WriteAllText($animFile, $patched, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Host "Patched animations.cpp for high refresh rate (>60 FPS)."
+          } else {
+            Write-Host "animations.cpp not found at expected path, skipping patch."
+          }
+
+      - name: Setup Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Setup MSVC x64 developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Cache Libraries and ThirdParty
+        uses: actions/cache@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+            win64
+          key: ayugram-win64-deps-${{ hashFiles('tdesktop/Telegram/build/prepare/**') }}
+          restore-keys: |
+            ayugram-win64-deps-
+
+      - name: Prepare dependencies
+        shell: cmd
+        run: |
+          if not exist ThirdParty mkdir ThirdParty
+          if not exist Libraries mkdir Libraries
+          call tdesktop\Telegram\build\prepare\win.bat
+
+      - name: Configure CMake (x64)
+        shell: cmd
+        working-directory: tdesktop\Telegram
+        run: |
+          call configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627
+
+      - name: Build AyuGram Desktop
+        shell: cmd
+        working-directory: tdesktop
+        run: |
+          cmake --build out --config ${{ github.event.inputs.build_type }} --target Telegram -- /m
+
+      - name: Upload AyuGram.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-Windows-x64-${{ github.event.inputs.build_type }}
+          path: |
+            tdesktop/out/${{ github.event.inputs.build_type }}/AyuGram.exe
+            tdesktop/out/${{ github.event.inputs.build_type }}/Telegram.exe
+            tdesktop/out/${{ github.event.inputs.build_type }}/modules/
+          if-no-files-found: error

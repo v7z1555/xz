@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/ui/settings/settings_customization.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "boxes/abstract_box.h"
@@ -902,6 +903,13 @@ void MainMenu::setupMenu() {
 		{ &st::menuIconSettings }
 	)->setClickedCallback([=] {
 		controller->showSettings();
+	});
+
+	addAction(
+		rpl::single(u"Customization (Beta)"_q),
+		{ &st::menuIconPalette }
+	)->setClickedCallback([=] {
+		controller->showSettings(Settings::AyuCustomization::Id());
 	});
 
 	if (settings.showNightModeToggleInDrawer()) {

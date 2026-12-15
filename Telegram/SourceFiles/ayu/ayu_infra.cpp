@@ -7,6 +7,7 @@
 #include "ayu/ayu_infra.h"
 
 #include "ayu/data/ayu_database.h"
+#include "ayu/features/streamer_mode/streamer_mode.h"
 #include "ayu/features/translator/ayu_translator.h"
 #include "ayu/ui/ayu_logo.h"
 #include "ayu/utils/rc_manager.h"
@@ -19,7 +20,11 @@
 
 #ifdef Q_OS_WIN
 #include "ayu/utils/windows_utils.h"
+#include <windows.h>
 #endif // Q_OS_WIN
+
+#include <QtGui/QPixmapCache>
+#include <QtWidgets/QApplication>
 
 namespace AyuInfra {
 namespace {
@@ -68,6 +73,29 @@ void InitIcon() {
 #endif
 }
 
+void InitMemoryOptimizer() {
+	if (!qApp) {
+		return;
+	}
+	QObject::connect(
+		qApp,
+		&QGuiApplication::applicationStateChanged,
+		[](Qt::ApplicationState state) {
+			if (state == Qt::ApplicationInactive
+				|| state == Qt::ApplicationHidden
+				|| state == Qt::ApplicationSuspended) {
+				QPixmapCache::clear();
+#ifdef Q_OS_WIN
+				SetProcessWorkingSetSizeEx(
+					GetCurrentProcess(),
+					SIZE_T(-1),
+					SIZE_T(-1),
+					0);
+#endif // Q_OS_WIN
+			}
+		});
+}
+
 } // namespace
 
 void init() {
@@ -78,6 +106,8 @@ void init() {
 	InitWorker();
 	InitRCManager();
 	InitTranslator();
+	InitMemoryOptimizer();
+	AyuFeatures::StreamerMode::init();
 }
 
 } // namespace AyuInfra

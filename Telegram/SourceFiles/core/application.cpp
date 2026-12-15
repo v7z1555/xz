@@ -123,6 +123,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_infra.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/features/streamer_mode/streamer_mode.h"
+#include "ayu/data/ayu_database.h"
 
 
 namespace Core {
@@ -303,6 +304,7 @@ Application::~Application() {
 	MTP::WebProxy::Transport::Shutdown();
 
 	Local::finish();
+	AyuDatabase::shutdown();
 
 	Shortcuts::Finish();
 

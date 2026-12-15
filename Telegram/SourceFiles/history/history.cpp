@@ -88,8 +88,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_dialogs.h"
 
 // AyuGram includes
+#include "api/api_text_entities.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
+#include "ayu/data/messages_storage.h"
+#include "ayu/utils/ayu_mapper.h"
 
 
 namespace {
@@ -672,6 +675,81 @@ std::vector<not_null<HistoryItem*>> History::createItems(
 			data,
 			localFlags,
 			detachExistingItem));
+	}
+	if (AyuSettings::getInstance().saveDeletedMessages() && !result.empty()) {
+		auto existingIds = base::flat_set<MsgId>();
+		existingIds.reserve(result.size());
+		for (const auto &item : result) {
+			existingIds.emplace(item->id);
+		}
+		const auto minId = ID(result.front()->id.bare);
+		const auto maxId = maxMsgId()
+			? ID(result.back()->id.bare)
+			: ID(0);
+		const auto saved = AyuMessages::getDeletedMessages(
+			peer,
+			0,
+			minId,
+			maxId,
+			200);
+		auto restoredAny = false;
+		for (const auto &msg : saved) {
+			const auto msgId = MsgId(msg.messageId);
+			if (!IsServerMsgId(msgId) || existingIds.contains(msgId)) {
+				continue;
+			}
+			if (const auto existing = owner().message(peer->id, msgId)) {
+				if (!existing->mainView()) {
+					existing->setDeleted();
+					result.emplace_back(existing);
+					existingIds.emplace(msgId);
+					restoredAny = true;
+				}
+				continue;
+			}
+			const auto from = [&]() -> PeerData* {
+				if (const auto user = owner().userLoaded(msg.fromId)) {
+					return user;
+				} else if (const auto channel = owner().channelLoaded(msg.fromId)) {
+					return channel;
+				}
+				return owner().chatLoaded(msg.fromId);
+			}();
+			auto flags = MessageFlags();
+			if (msg.flags & 0x00000002) {
+				flags |= MessageFlag::Outgoing;
+			}
+			if (from) {
+				flags |= MessageFlag::HasFromId;
+			}
+			if (!msg.postAuthor.empty()) {
+				flags |= MessageFlag::HasPostAuthor;
+			}
+			auto textWithEntities = TextWithEntities{
+				QString::fromStdString(msg.text),
+			};
+			if (!msg.textEntities.empty()) {
+				const auto mtpEntities = AyuMapper::deserializeTextWithEntities(
+					msg.textEntities);
+				textWithEntities.entities = Api::EntitiesFromMTP(
+					&session(),
+					mtpEntities.v);
+			}
+			const auto restored = makeMessage({
+				.id = msgId,
+				.flags = flags,
+				.from = from ? from->id : PeerId(),
+				.date = TimeId(msg.date),
+				.postAuthor = QString::fromStdString(msg.postAuthor),
+			}, std::move(textWithEntities), MTP_messageMediaEmpty());
+			restored->setDeleted();
+			result.emplace_back(restored);
+			existingIds.emplace(msgId);
+			restoredAny = true;
+		}
+		if (restoredAny) {
+			ranges::sort(result, ranges::less(), &HistoryItem::id);
+		}
 	}
 	return result;
 }

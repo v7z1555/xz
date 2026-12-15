@@ -368,6 +368,14 @@ public:
 	[[nodiscard]] int avatarCorners() const { return _avatarCorners.current(); }
 	[[nodiscard]] bool singleCornerRadius() const { return _singleCornerRadius.current(); }
 	[[nodiscard]] bool streamerMode() const { return _streamerMode.current(); }
+	[[nodiscard]] bool nitroThemeEnabled() const { return _nitroThemeEnabled.current(); }
+	[[nodiscard]] int nitroThemePreset() const { return _nitroThemePreset.current(); }
+	[[nodiscard]] bool nitroRgbAnimated() const { return _nitroRgbAnimated.current(); }
+	[[nodiscard]] int nitroRgbSpeed() const { return _nitroRgbSpeed.current(); }
+	[[nodiscard]] int nitroOpacity() const { return _nitroOpacity.current(); }
+	[[nodiscard]] bool liquidGlassEnabled() const { return _liquidGlassEnabled.current(); }
+	[[nodiscard]] int liquidGlassStyle() const { return _liquidGlassStyle.current(); }
+	[[nodiscard]] int liquidGlassOpacity() const { return _liquidGlassOpacity.current(); }
 
 	void setSaveDeletedMessages(bool val);
 	void setSaveMessagesHistory(bool val);
@@ -460,6 +468,14 @@ public:
 	void setAvatarCorners(int val);
 	void setSingleCornerRadius(bool val);
 	void setStreamerMode(bool val);
+	void setNitroThemeEnabled(bool val);
+	void setNitroThemePreset(int val);
+	void setNitroRgbAnimated(bool val);
+	void setNitroRgbSpeed(int val);
+	void setNitroOpacity(int val);
+	void setLiquidGlassEnabled(bool val);
+	void setLiquidGlassStyle(int val);
+	void setLiquidGlassOpacity(int val);
 
 	[[nodiscard]] rpl::producer<bool> useGlobalGhostModeValue() const { return _useGlobalGhostMode.value(); }
 	[[nodiscard]] rpl::producer<bool> useGlobalGhostModeChanges() const { return _useGlobalGhostMode.changes(); }
@@ -645,6 +661,22 @@ public:
 	[[nodiscard]] rpl::producer<bool> singleCornerRadiusChanges() const { return _singleCornerRadius.changes(); }
 	[[nodiscard]] rpl::producer<bool> streamerModeValue() const { return _streamerMode.value(); }
 	[[nodiscard]] rpl::producer<bool> streamerModeChanges() const { return _streamerMode.changes(); }
+	[[nodiscard]] rpl::producer<bool> nitroThemeEnabledValue() const { return _nitroThemeEnabled.value(); }
+	[[nodiscard]] rpl::producer<bool> nitroThemeEnabledChanges() const { return _nitroThemeEnabled.changes(); }
+	[[nodiscard]] rpl::producer<int> nitroThemePresetValue() const { return _nitroThemePreset.value(); }
+	[[nodiscard]] rpl::producer<int> nitroThemePresetChanges() const { return _nitroThemePreset.changes(); }
+	[[nodiscard]] rpl::producer<bool> nitroRgbAnimatedValue() const { return _nitroRgbAnimated.value(); }
+	[[nodiscard]] rpl::producer<bool> nitroRgbAnimatedChanges() const { return _nitroRgbAnimated.changes(); }
+	[[nodiscard]] rpl::producer<int> nitroRgbSpeedValue() const { return _nitroRgbSpeed.value(); }
+	[[nodiscard]] rpl::producer<int> nitroRgbSpeedChanges() const { return _nitroRgbSpeed.changes(); }
+	[[nodiscard]] rpl::producer<int> nitroOpacityValue() const { return _nitroOpacity.value(); }
+	[[nodiscard]] rpl::producer<int> nitroOpacityChanges() const { return _nitroOpacity.changes(); }
+	[[nodiscard]] rpl::producer<bool> liquidGlassEnabledValue() const { return _liquidGlassEnabled.value(); }
+	[[nodiscard]] rpl::producer<bool> liquidGlassEnabledChanges() const { return _liquidGlassEnabled.changes(); }
+	[[nodiscard]] rpl::producer<int> liquidGlassStyleValue() const { return _liquidGlassStyle.value(); }
+	[[nodiscard]] rpl::producer<int> liquidGlassStyleChanges() const { return _liquidGlassStyle.changes(); }
+	[[nodiscard]] rpl::producer<int> liquidGlassOpacityValue() const { return _liquidGlassOpacity.value(); }
+	[[nodiscard]] rpl::producer<int> liquidGlassOpacityChanges() const { return _liquidGlassOpacity.changes(); }
 
 	friend void to_json(nlohmann::json &j, const AyuSettings &s);
 	friend void from_json(const nlohmann::json &j, AyuSettings &s);
@@ -746,6 +778,14 @@ private:
 	rpl::variable<int> _avatarCorners = 23;
 	rpl::variable<bool> _singleCornerRadius = false;
 	rpl::variable<bool> _streamerMode = false;
+	rpl::variable<bool> _nitroThemeEnabled = false;
+	rpl::variable<int> _nitroThemePreset = 0;
+	rpl::variable<bool> _nitroRgbAnimated = true;
+	rpl::variable<int> _nitroRgbSpeed = 5;
+	rpl::variable<int> _nitroOpacity = 65;
+	rpl::variable<bool> _liquidGlassEnabled = false;
+	rpl::variable<int> _liquidGlassStyle = 0;
+	rpl::variable<int> _liquidGlassOpacity = 75;
 
 	rpl::variable<bool> _useGlobalGhostMode = true;
 	std::map<uint64, std::unique_ptr<GhostModeAccountSettings>> _ghostAccounts;

@@ -710,6 +710,34 @@ void MainWindow::initHook() {
 
 	WTSRegisterSessionNotification(_hWnd, NOTIFY_FOR_THIS_SESSION);
 
+	const auto applyLiquidGlass = [=](bool enabled, int style) {
+		if (!_hWnd || !IsWindow(_hWnd)) {
+			return;
+		}
+		static const auto kSystemVersion = QOperatingSystemVersion::current();
+		if (kSystemVersion.microVersion() >= 22621) {
+			constexpr auto kDwmwaSystemBackdropType = DWORD(38);
+			const auto backdropType = !enabled
+				? DWORD(1) // DWMSBT_NONE
+				: (style == 1)
+				? DWORD(2) // DWMSBT_MAINWINDOW (Mica)
+				: (style == 2)
+				? DWORD(4) // DWMSBT_TABBEDWINDOW (Tabbed)
+				: DWORD(3); // DWMSBT_TRANSIENTWINDOW (Acrylic)
+			DwmSetWindowAttribute(
+				_hWnd,
+				kDwmwaSystemBackdropType,
+				&backdropType,
+				sizeof(backdropType));
+		}
+	};
+	rpl::combine(
+		AyuSettings::getInstance().liquidGlassEnabledValue(),
+		AyuSettings::getInstance().liquidGlassStyleValue()
+	) | rpl::on_next([=](bool enabled, int style) {
+		applyLiquidGlass(enabled, style);
+	}, lifetime());
+
 	using namespace base::Platform;
 	auto factory = ComPtr<IUIViewSettingsInterop>();
 	if (SupportsWRL()) {
