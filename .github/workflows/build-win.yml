@@ -55,14 +55,15 @@ jobs:
         with:
           arch: x64
 
-      - name: Cache Libraries and ThirdParty
-        uses: actions/cache@v4
+      - name: Restore Libraries and ThirdParty cache
+        id: cache-deps
+        uses: actions/cache/restore@v4
         with:
           path: |
             Libraries
             ThirdParty
             win64
-          key: ayugram-win64-deps-${{ hashFiles('tdesktop/Telegram/build/prepare/**') }}
+          key: ayugram-win64-deps-v2
           restore-keys: |
             ayugram-win64-deps-
 
@@ -72,6 +73,16 @@ jobs:
           if not exist ThirdParty mkdir ThirdParty
           if not exist Libraries mkdir Libraries
           call tdesktop\Telegram\build\prepare\win.bat
+
+      - name: Save Libraries and ThirdParty cache
+        if: always() && steps.cache-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+            win64
+          key: ayugram-win64-deps-v2
 
       - name: Configure CMake (x64)
         shell: cmd
